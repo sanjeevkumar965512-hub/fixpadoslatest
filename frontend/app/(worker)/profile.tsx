@@ -15,10 +15,14 @@ export default function WorkerProfile() {
   useEffect(() => {
     (async () => {
       const u = await getCachedUser();
+      if (!u) {
+        router.replace("/role");
+        return;
+      }
       setUser(u);
       setAvailable(!!u?.available);
     })();
-  }, []);
+  }, [router]);
 
   const toggleAvail = async (v: boolean) => {
     setAvailable(v);

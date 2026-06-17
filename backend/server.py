@@ -29,13 +29,9 @@ db = client[os.environ["DB_NAME"]]
 
 JWT_SECRET = os.environ.get("JWT_SECRET", "fixpados-dev-secret-change-me")
 JWT_ALG = "HS256"
-USE_TWILIO = os.environ.get("USE_TWILIO", "false").lower() == "true"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 # Security limits.
-OTP_EXPIRY_MIN = 5
-OTP_MAX_ATTEMPTS = 5
-OTP_RATE_LIMIT_PER_MIN = 3
 PIN_MAX_ATTEMPTS = 5
 FILE_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_DOC_MIMES = ("image/jpeg", "image/jpg", "image/png", "application/pdf")
@@ -136,16 +132,16 @@ def validate_doc_base64(data: str, label: str):
 
 
 # ----------------- Models -----------------
-class SendOTPReq(BaseModel):
+class RegisterReq(BaseModel):
+    """MVP registration: name + mobile + role. No OTP.
+
+    Architecture note: when OTP/verification is re-introduced later, add an
+    optional `otp` field here (or a sibling /auth/verify endpoint) and gate
+    creation on its validity. The user model + JWT issuance stay unchanged.
+    """
+    name: str
     mobile: str
     role: Literal["customer", "worker"] = "customer"
-
-
-class VerifyOTPReq(BaseModel):
-    mobile: str
-    code: str
-    role: Literal["customer", "worker"] = "customer"
-    name: Optional[str] = None
 
 
 class AdminLoginReq(BaseModel):
@@ -222,61 +218,20 @@ class RejectKycReq(BaseModel):
 
 
 # ----------------- Auth -----------------
-@api.post("/auth/send-otp")
-async def send_otp(req: SendOTPReq):
-    mobile = req.mobile.strip()
+@api.post("/auth/register")
+async def register(req: RegisterReq):
+    """MVP onboarding: create (or re-issue token for) a user from name + mobile.
+
+    No OTP, no verification. Idempotent by (mobile, role): if a user already
+    exists, we just hand back a fresh JWT — this powers "auto-login on future
+    launches" when the client retries with the same mobile.
+    """
+    name = (req.name or "").strip()
+    mobile = (req.mobile or "").strip()
+    if len(name) < 2:
+        raise HTTPException(400, "Full name is required")
     if len(mobile) < 6:
-        raise HTTPException(400, "Invalid mobile number")
-    # Rate limit: max OTP_RATE_LIMIT_PER_MIN requests/min per mobile.
-    since = now_utc() - timedelta(minutes=1)
-    recent = await db.otp_log.count_documents({"mobile": mobile, "at": {"$gte": since}})
-    if recent >= OTP_RATE_LIMIT_PER_MIN:
-        raise HTTPException(429, "Too many OTP requests. Try again in a minute.")
-    code = "".join(random.choices(string.digits, k=6))
-    if not USE_TWILIO:
-        code = "123456"
-    await db.otps.update_one(
-        {"mobile": mobile},
-        {"$set": {
-            "mobile": mobile, "code": code,
-            "created_at": now_utc(),
-            "expires_at": now_utc() + timedelta(minutes=OTP_EXPIRY_MIN),
-            "used": False,
-            "attempts": 0,
-        }},
-        upsert=True,
-    )
-    await db.otp_log.insert_one({"mobile": mobile, "at": now_utc()})
-    logger.info(f"[OTP] sent to {mobile}: {code}  (mock={not USE_TWILIO})")
-    return {"ok": True, "mock": not USE_TWILIO, "hint": "Use code 123456" if not USE_TWILIO else None}
-
-
-@api.post("/auth/verify-otp")
-async def verify_otp(req: VerifyOTPReq):
-    mobile = req.mobile.strip()
-    otp = await db.otps.find_one({"mobile": mobile})
-    if not otp:
-        raise HTTPException(400, "Request OTP first")
-    if otp.get("used"):
-        raise HTTPException(400, "OTP already used. Request a new one.")
-    expires_at = otp.get("expires_at")
-    if expires_at:
-        # MongoDB may return naive datetime; normalise to UTC-aware for comparison.
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if expires_at < now_utc():
-            raise HTTPException(400, "OTP expired. Request a new one.")
-    if otp.get("attempts", 0) >= OTP_MAX_ATTEMPTS:
-        raise HTTPException(429, "Too many wrong attempts. Request a new OTP.")
-    valid = False
-    if not USE_TWILIO:
-        valid = req.code == "123456" or req.code == otp.get("code")
-    else:
-        valid = req.code == otp.get("code")
-    if not valid:
-        await db.otps.update_one({"mobile": mobile}, {"$inc": {"attempts": 1}})
-        raise HTTPException(400, "Invalid OTP")
-    await db.otps.update_one({"mobile": mobile}, {"$set": {"used": True}})
+        raise HTTPException(400, "Mobile number is required")
 
     user = await db.users.find_one({"mobile": mobile, "role": req.role}, {"_id": 0})
     if not user:
@@ -284,12 +239,12 @@ async def verify_otp(req: VerifyOTPReq):
             "id": str(uuid.uuid4()),
             "mobile": mobile,
             "role": req.role,
-            "name": req.name or f"User {mobile[-4:]}",
+            "name": name,
             "created_at": now_utc(),
         }
         if req.role == "worker":
             user.update({
-                "kyc_status": "pending",  # pending | submitted | approved | rejected
+                "kyc_status": "pending",
                 "kyc_docs": {},
                 "rejection_reason": None,
                 "verified": False,
@@ -300,6 +255,12 @@ async def verify_otp(req: VerifyOTPReq):
                 "available": True,
             })
         await db.users.insert_one(user.copy())
+        await audit(user["id"], "user_registered", user["id"], {"role": req.role})
+    else:
+        # Update the saved name if the user re-registers with a new one.
+        if user.get("name") != name:
+            await db.users.update_one({"id": user["id"]}, {"$set": {"name": name}})
+            user["name"] = name
 
     user = clean(user)
     token = make_token(user["id"], user["role"])

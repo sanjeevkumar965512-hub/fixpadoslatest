@@ -5,7 +5,7 @@ Connect customers with verified local workers (Electrician, Plumber, Carpenter, 
 
 ## MVP Scope (current build)
 - Single Expo app with role-based experience: **Customer** and **Worker**
-- Mobile OTP login (mock by default, Twilio-ready via `USE_TWILIO=true`)
+- **OTP-free MVP onboarding**: registration screen collects Full Name + Mobile, creates the user via `POST /api/auth/register`, and stores a 30-day JWT for auto-login on subsequent launches. OTP can be re-introduced later by adding an `otp` field to `RegisterReq` and gating on its validity — the user model and JWT issuance stay untouched.
 - Database-driven service categories (admin can add / edit / toggle / delete)
 - Booking flow: form → auto-assign nearest worker → status timeline → 4-digit completion PIN → ratings
 - 1-to-1 text chat (polling every 3s)

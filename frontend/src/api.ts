@@ -69,12 +69,10 @@ async function request<T = any>(
 }
 
 export const api = {
-  sendOTP: (mobile: string, role: "customer" | "worker") =>
-    request("/auth/send-otp", { method: "POST", body: { mobile, role }, auth: false }),
-  verifyOTP: (mobile: string, code: string, role: "customer" | "worker", name?: string) =>
-    request<{ token: string; user: User }>("/auth/verify-otp", {
+  register: (name: string, mobile: string, role: "customer" | "worker") =>
+    request<{ token: string; user: User }>("/auth/register", {
       method: "POST",
-      body: { mobile, code, role, name },
+      body: { name, mobile, role },
       auth: false,
     }),
   adminLogin: (password: string) =>

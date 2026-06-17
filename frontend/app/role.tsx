@@ -15,7 +15,7 @@ export default function RoleSelect() {
 
   const proceed = async () => {
     await storage.setItem("hm_role_intent", role);
-    router.push("/login");
+    router.push("/register");
   };
 
   return (

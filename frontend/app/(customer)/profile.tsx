@@ -16,14 +16,19 @@ export default function Profile() {
 
   useEffect(() => {
     (async () => {
-      setUser(await getCachedUser());
+      const u = await getCachedUser();
+      if (!u) {
+        router.replace("/role");
+        return;
+      }
+      setUser(u);
       try {
         const [bookings, addr] = await Promise.all([api.myBookings(), api.listAddresses()]);
         setCount(bookings.length);
         setAddresses(addr);
       } catch {}
     })();
-  }, []);
+  }, [router]);
 
   const logout = async () => {
     await clearSession();
@@ -37,8 +42,8 @@ export default function Profile() {
           <View style={styles.avatar}>
             <Ionicons name="person" color={colors.brand} size={28} />
           </View>
-          <Text style={styles.name}>{user?.name || "User"}</Text>
-          <Text style={styles.mobile}>{user?.mobile}</Text>
+          <Text testID="profile-name" style={styles.name}>{user?.name}</Text>
+          <Text testID="profile-mobile" style={styles.mobile}>{user?.mobile}</Text>
         </View>
 
         <View style={[styles.stats, shadow.card]}>

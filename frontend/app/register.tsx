@@ -7,12 +7,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/src/components/Button";
 import { Toast } from "@/src/components/Toast";
-import { api } from "@/src/api";
+import { api, setCachedUser, setToken } from "@/src/api";
 import { colors, radius, spacing } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
-export default function Login() {
+export default function Register() {
   const router = useRouter();
+  const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -21,23 +22,40 @@ export default function Login() {
   useEffect(() => {
     (async () => {
       const r = await storage.getItem<string>("hm_role_intent", "customer");
-      setRole((r as any) || "customer");
+      setRole((r as "customer" | "worker") || "customer");
     })();
   }, []);
 
   const submit = async () => {
     setError("");
-    const clean = mobile.replace(/\D/g, "");
-    if (clean.length !== 10) {
+    const cleanName = name.trim();
+    const cleanMobile = mobile.replace(/\D/g, "");
+    if (cleanName.length < 2) {
+      setError("Please enter your full name");
+      return;
+    }
+    if (cleanMobile.length !== 10) {
       setError("Enter a valid 10-digit mobile number");
       return;
     }
     setLoading(true);
     try {
-      await api.sendOTP("+91" + clean, role);
-      router.push({ pathname: "/verify", params: { mobile: "+91" + clean } });
-    } catch (e: any) {
-      setError(e.message || "Could not send OTP");
+      const res = await api.register(cleanName, "+91" + cleanMobile, role);
+      await setToken(res.token);
+      await setCachedUser(res.user);
+      if (res.user.role === "worker") {
+        const status = (res.user as { kyc_status?: string }).kyc_status;
+        if (status === "pending" || status === "rejected") {
+          router.replace("/worker-onboarding");
+        } else {
+          router.replace("/(worker)/jobs");
+        }
+      } else {
+        router.replace("/(customer)/home");
+      }
+    } catch (e) {
+      const err = e as Error;
+      setError(err.message || "Could not register");
     } finally {
       setLoading(false);
     }
@@ -50,16 +68,33 @@ export default function Login() {
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </TouchableOpacity>
 
-        <Text style={styles.title}>Enter mobile{"\n"}to continue</Text>
+        <Text style={styles.title}>Tell us about{"\n"}yourself</Text>
         <Text style={styles.subtitle}>
-          We&apos;ll send a one-time code to verify your number.
+          We&apos;ll use this to set up your {role === "worker" ? "worker" : "customer"} account.
         </Text>
 
+        <Text style={styles.label}>Full Name</Text>
+        <View style={styles.inputWrap}>
+          <Ionicons name="person-outline" size={18} color={colors.textMuted} />
+          <TextInput
+            testID="register-name-input"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Priya Sharma"
+            placeholderTextColor={colors.textFaint}
+            style={styles.input}
+            autoCapitalize="words"
+            autoFocus
+            returnKeyType="next"
+          />
+        </View>
+
+        <Text style={styles.label}>Mobile Number</Text>
         <View style={styles.inputWrap}>
           <Text style={styles.cc}>+91</Text>
           <View style={styles.sep} />
           <TextInput
-            testID="login-mobile-input"
+            testID="register-mobile-input"
             value={mobile}
             onChangeText={(t) => setMobile(t.replace(/\D/g, "").slice(0, 10))}
             placeholder="98765 43210"
@@ -67,12 +102,13 @@ export default function Login() {
             style={styles.input}
             keyboardType="number-pad"
             maxLength={10}
-            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={submit}
           />
         </View>
 
         <View style={styles.roleRow}>
-          <Text style={styles.roleHint}>Signing in as</Text>
+          <Text style={styles.roleHint}>Continuing as</Text>
           <View style={styles.rolePill}>
             <Ionicons
               name={role === "worker" ? "construct" : "person"}
@@ -89,16 +125,16 @@ export default function Login() {
 
         <View style={{ marginTop: spacing.xl }}>
           <Button
-            testID="login-send-otp-button"
-            label="Send OTP"
-            icon="paper-plane"
+            testID="register-submit-button"
+            label="Create Account"
+            icon="arrow-forward"
             onPress={submit}
             loading={loading}
           />
         </View>
 
-        <Text style={styles.help} testID="otp-hint">
-          Demo mode: any 6-digit code or `123456` works.
+        <Text style={styles.help} testID="register-helper">
+          By continuing you agree to our Terms & Privacy Policy.
         </Text>
       </KeyboardAwareScrollView>
     </SafeAreaView>
@@ -124,6 +160,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xl,
   },
+  label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textMuted,
+    letterSpacing: 1.2,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -133,9 +177,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.lg,
     paddingVertical: 6,
+    gap: spacing.sm,
   },
   cc: { fontSize: 16, fontWeight: "700", color: colors.text },
-  sep: { width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: spacing.md },
+  sep: { width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: spacing.sm },
   input: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 14, fontWeight: "600" },
   roleRow: {
     flexDirection: "row",
