@@ -1,4 +1,4 @@
-"""Security-hardening tests for HomeMate backend.
+"""Security-hardening tests for FixPados backend.
 
 Focus areas (new in this iteration):
 - OTP rate limit (3/min/mobile) -> 4th send returns 429.

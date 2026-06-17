@@ -1,6 +1,6 @@
-# HomeMate → Supabase Migration Playbook
+# FixPados → Supabase Migration Playbook
 
-A complete plan to move HomeMate off Emergent's MongoDB+FastAPI runtime to **Supabase (Postgres + Auth + Realtime + Storage)** with the frontend deployed on **Vercel** as an Expo for Web build (and the same codebase used for the Android APK via EAS).
+A complete plan to move FixPados off Emergent's MongoDB+FastAPI runtime to **Supabase (Postgres + Auth + Realtime + Storage)** with the frontend deployed on **Vercel** as an Expo for Web build (and the same codebase used for the Android APK via EAS).
 
 This doc is fully self-contained. Execute it in a new GitHub repo cloned from the existing Emergent project.
 
@@ -296,7 +296,7 @@ begin
   if b.pin_attempts >= 5 then return jsonb_build_object('ok', false, 'error', 'locked'); end if;
   if b.completion_pin <> p_pin then
     update public.bookings set pin_attempts = pin_attempts + 1 where id = p_booking;
-    -- Match HomeMate behavior: auto-cancel after 5 wrong PIN attempts.
+    -- Match FixPados behavior: auto-cancel after 5 wrong PIN attempts.
     if b.pin_attempts + 1 >= 5 then
       update public.bookings set status='cancelled', cancelled_at=now() where id = p_booking;
       insert into public.audit_logs(user_id, action, target_id, meta)
@@ -535,9 +535,9 @@ Run with the service-role key in a one-shot maintenance window.
 
 ---
 
-## 14. Mapping of current HomeMate API → Supabase calls (quick reference)
+## 14. Mapping of current FixPados API → Supabase calls (quick reference)
 
-| HomeMate API (FastAPI)                                | Supabase equivalent                                                       |
+| FixPados API (FastAPI)                                | Supabase equivalent                                                       |
 |-------------------------------------------------------|---------------------------------------------------------------------------|
 | `POST /api/auth/send-otp`                             | `supabase.auth.signInWithOtp({ phone })`                                  |
 | `POST /api/auth/verify-otp`                           | `supabase.auth.verifyOtp({ phone, token, type:'sms' })`                   |

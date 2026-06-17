@@ -1,4 +1,4 @@
-"""HomeMate backend - Hyperlocal home services platform.
+"""FixPados backend - Hyperlocal home services platform.
 
 Roles: customer, worker, admin.
 OTP login is mock by default; flip USE_TWILIO=true after adding Twilio creds.
@@ -27,7 +27,7 @@ mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
-JWT_SECRET = os.environ.get("JWT_SECRET", "homemate-dev-secret-change-me")
+JWT_SECRET = os.environ.get("JWT_SECRET", "fixpados-dev-secret-change-me")
 JWT_ALG = "HS256"
 USE_TWILIO = os.environ.get("USE_TWILIO", "false").lower() == "true"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
@@ -43,7 +43,7 @@ ALLOWED_DOC_MIMES = ("image/jpeg", "image/jpg", "image/png", "application/pdf")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="HomeMate API")
+app = FastAPI(title="FixPados API")
 api = APIRouter(prefix="/api")
 
 
@@ -994,7 +994,7 @@ async def admin_read_chat(bid: str, user=Depends(require_admin)):
 
 @api.get("/")
 async def root():
-    return {"service": "HomeMate API", "ok": True}
+    return {"service": "FixPados API", "ok": True}
 
 
 # ----------------- Seeders -----------------

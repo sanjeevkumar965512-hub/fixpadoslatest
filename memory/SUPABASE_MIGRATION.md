@@ -1,6 +1,6 @@
-# HomeMate → Supabase Migration Playbook
+# FixPados → Supabase Migration Playbook
 
-A complete plan to move HomeMate off Emergent's MongoDB+FastAPI runtime to **Supabase (Postgres + Auth + Realtime + Storage)** with the frontend deployed on **Vercel** as an Expo for Web build (and the same codebase used for the Android APK via EAS).
+A complete plan to move FixPados off Emergent's MongoDB+FastAPI runtime to **Supabase (Postgres + Auth + Realtime + Storage)** with the frontend deployed on **Vercel** as an Expo for Web build (and the same codebase used for the Android APK via EAS).
 
 This doc is fully self-contained. Execute it in a new GitHub repo cloned from the existing Emergent project.
 

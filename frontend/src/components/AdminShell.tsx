@@ -36,7 +36,7 @@ export function AdminShell({ children, title }: { children: ReactNode; title: st
             <View style={styles.brandIcon}>
               <Ionicons name="shield-checkmark" color="#fff" size={18} />
             </View>
-            <Text style={styles.brandTxt}>HomeMate Admin</Text>
+            <Text style={styles.brandTxt}>FixPados Admin</Text>
           </View>
           <ScrollView horizontal={!isWide} showsHorizontalScrollIndicator={false}
             contentContainerStyle={!isWide ? { gap: 8, paddingHorizontal: 8 } : undefined}>

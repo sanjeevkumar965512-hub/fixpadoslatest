@@ -1,4 +1,4 @@
-// HomeMate design tokens. Mirrors /app/design_guidelines.json (StyleSheet-friendly).
+// FixPados design tokens. Mirrors /app/design_guidelines.json (StyleSheet-friendly).
 export const colors = {
   brand: "#2563EB",
   brandDark: "#1E3A8A",

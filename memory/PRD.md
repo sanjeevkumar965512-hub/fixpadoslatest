@@ -1,4 +1,4 @@
-# HomeMate — Hyperlocal Home Services Platform (India)
+# FixPados — Hyperlocal Home Services Platform (India)
 
 ## Vision
 Connect customers with verified local workers (Electrician, Plumber, Carpenter, AC Repair, House Cleaning) and enable real-world bookings with a simple, scalable, low-cost architecture.

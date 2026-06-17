@@ -39,7 +39,7 @@ export default function AdminLogin() {
         <View style={styles.card}>
           <LinearGradient colors={[colors.gradStart, colors.gradEnd]} style={styles.hero}>
             <Ionicons name="shield-checkmark" color="#fff" size={28} />
-            <Text style={styles.heroTitle}>HomeMate Admin</Text>
+            <Text style={styles.heroTitle}>FixPados Admin</Text>
             <Text style={styles.heroSub}>Sign in to manage the platform</Text>
           </LinearGradient>
 

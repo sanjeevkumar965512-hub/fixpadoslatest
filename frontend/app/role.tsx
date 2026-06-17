@@ -28,7 +28,7 @@ export default function RoleSelect() {
       >
         <View style={styles.brand}>
           <Ionicons name="home" color="#fff" size={22} />
-          <Text style={styles.brandTxt}>HomeMate</Text>
+          <Text style={styles.brandTxt}>FixPados</Text>
         </View>
         <Text style={styles.title}>Welcome</Text>
         <Text style={styles.subtitle}>Reliable Local Services{"\n"}At Your Doorstep</Text>
