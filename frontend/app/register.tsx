@@ -45,11 +45,9 @@ export default function Register() {
       await setCachedUser(res.user);
       if (res.user.role === "worker") {
         const status = (res.user as { kyc_status?: string }).kyc_status;
-        if (status === "pending" || status === "rejected") {
-          router.replace("/worker-onboarding");
-        } else {
-          router.replace("/(worker)/jobs");
-        }
+        if (status === "rejected") router.replace("/worker-rejected");
+        else if (status === "approved") router.replace("/(worker)/jobs");
+        else router.replace("/worker-pending");
       } else {
         router.replace("/(customer)/home");
       }

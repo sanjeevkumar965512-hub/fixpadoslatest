@@ -21,8 +21,9 @@ export default function Index() {
         if (me.role === "admin") router.replace("/admin/dashboard");
         else if (me.role === "worker") {
           const status = (me as any).kyc_status;
-          if (status === "pending" || status === "rejected") router.replace("/worker-onboarding");
-          else router.replace("/(worker)/jobs");
+          if (status === "rejected") router.replace("/worker-rejected");
+          else if (status === "approved") router.replace("/(worker)/jobs");
+          else router.replace("/worker-pending"); // pending or submitted
         } else router.replace("/(customer)/home");
       } catch {
         await clearSession();

@@ -130,10 +130,17 @@ export const api = {
 
   // Admin
   adminStats: () => request<any>("/admin/stats"),
-  adminWorkers: (kyc?: string) => request<any[]>(`/admin/workers${kyc ? `?kyc_status=${kyc}` : ""}`),
+  adminWorkers: (kyc?: string, search?: string) => {
+    const params = new URLSearchParams();
+    if (kyc) params.set("kyc_status", kyc);
+    if (search) params.set("search", search);
+    const qs = params.toString();
+    return request<any[]>(`/admin/workers${qs ? `?${qs}` : ""}`);
+  },
   approveWorker: (id: string) => request(`/admin/workers/${id}/approve`, { method: "POST" }),
   rejectWorker: (id: string, reason: string) =>
     request(`/admin/workers/${id}/reject`, { method: "POST", body: { reason } }),
+  resubmitWorker: () => request<{ ok: boolean }>("/worker/resubmit", { method: "POST" }),
   adminBookings: (status?: string, schedule?: string) => {
     const q = new URLSearchParams();
     if (status) q.set("status", status);

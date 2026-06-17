@@ -15,7 +15,9 @@ const KPI = [
   { key: "completed", label: "Completed", icon: "trophy", color: "#10B981" },
   { key: "cancelled", label: "Cancelled", icon: "close-circle", color: "#EF4444" },
   { key: "in_progress", label: "In Progress", icon: "time", color: "#3B82F6" },
-  { key: "pending_kyc", label: "Pending KYC", icon: "alert-circle", color: "#F97316" },
+  { key: "pending_verification", label: "Pending Verifications", icon: "hourglass", color: "#F59E0B" },
+  { key: "approved_workers", label: "Approved Workers", icon: "shield-checkmark", color: "#10B981" },
+  { key: "rejected_workers", label: "Rejected Workers", icon: "alert-circle", color: "#EF4444" },
 ];
 
 export default function AdminDashboard() {

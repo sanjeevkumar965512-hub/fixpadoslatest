@@ -10,14 +10,14 @@ import { colors, radius, spacing } from "@/src/theme";
 
 const FILTERS = [
   { key: "all", label: "All" },
-  { key: "submitted", label: "Pending Review" },
+  { key: "pending_verification", label: "Pending Verification" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
-  { key: "pending", label: "Not Submitted" },
 ];
 
 export default function AdminWorkers() {
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [items, setItems] = useState<any[]>([]);
   const [active, setActive] = useState<any>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -25,10 +25,10 @@ export default function AdminWorkers() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api.adminWorkers(filter === "all" ? undefined : filter);
+      const data = await api.adminWorkers(filter === "all" ? undefined : filter, search.trim() || undefined);
       setItems(data);
     } catch {}
-  }, [filter]);
+  }, [filter, search]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -48,7 +48,26 @@ export default function AdminWorkers() {
   };
 
   return (
-    <AdminShell title="Workers (KYC Review)">
+    <AdminShell title="Worker Verification">
+      <View style={styles.searchWrap}>
+        <Ionicons name="search" size={16} color={colors.textMuted} />
+        <TextInput
+          testID="worker-search-input"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search by name or mobile"
+          placeholderTextColor={colors.textFaint}
+          style={styles.searchInput}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+        {search ? (
+          <TouchableOpacity testID="worker-search-clear" onPress={() => setSearch("")}>
+            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
       <View style={styles.filters}>
         {FILTERS.map((f) => (
           <TouchableOpacity
@@ -176,20 +195,30 @@ export default function AdminWorkers() {
 }
 
 function labelOf(s?: string) {
-  if (s === "submitted") return "Pending Review";
   if (s === "approved") return "Approved";
   if (s === "rejected") return "Rejected";
-  return "Not Submitted";
+  return "Pending Verification";
 }
 
 function badgeColor(s?: string, bg = false) {
   if (s === "approved") return bg ? colors.successBg : colors.success;
   if (s === "rejected") return bg ? colors.dangerBg : colors.danger;
-  if (s === "submitted") return bg ? colors.warningBg : colors.warning;
-  return bg ? colors.borderSoft : colors.textMuted;
+  return bg ? colors.warningBg : colors.warning;
 }
 
 const styles = StyleSheet.create({
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
+  },
+  searchInput: { flex: 1, paddingVertical: 10, fontSize: 14, color: colors.text },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },

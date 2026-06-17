@@ -10,7 +10,7 @@ import string
 import uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import List, Optional, Literal
+from typing import Any, Dict, List, Literal, Optional
 
 import jwt
 from dotenv import load_dotenv
@@ -253,6 +253,11 @@ async def register(req: RegisterReq):
                 "categories": [],
                 "photo": "",
                 "available": True,
+                # Verification system (canonical) — kept in sync with kyc_status.
+                "verification_status": "pending_verification",
+                "verification_date": now_utc(),
+                "approved_date": None,
+                "rejected_date": None,
             })
         await db.users.insert_one(user.copy())
         await audit(user["id"], "user_registered", user["id"], {"role": req.role})
@@ -378,7 +383,8 @@ async def list_audit_logs(limit: int = 200, user=Depends(require_admin)):
 # ----------------- Workers -----------------
 @api.get("/workers")
 async def list_workers(category_id: Optional[str] = None):
-    q = {"role": "worker"}
+    # Security: only approved workers are visible to customers / booking flows.
+    q = {"role": "worker", "kyc_status": "approved"}
     if category_id:
         q["categories"] = category_id
     workers = await db.users.find(q, {"_id": 0}).to_list(200)
@@ -423,10 +429,24 @@ async def upload_kyc(body: WorkerKycReq, user=Depends(get_current_user)):
 
 # ----------------- Worker management (admin) -----------------
 @api.get("/admin/workers")
-async def admin_workers(kyc_status: Optional[str] = None, user=Depends(require_admin)):
-    q = {"role": "worker"}
+async def admin_workers(
+    kyc_status: Optional[str] = None,
+    search: Optional[str] = None,
+    user=Depends(require_admin),
+):
+    q: Dict[str, Any] = {"role": "worker"}
     if kyc_status:
-        q["kyc_status"] = kyc_status
+        if kyc_status == "pending_verification":
+            # Consolidated bucket: pre-submission and submitted-but-unreviewed.
+            q["kyc_status"] = {"$in": ["pending", "submitted"]}
+        else:
+            q["kyc_status"] = kyc_status
+    if search and search.strip():
+        s = search.strip()
+        q["$or"] = [
+            {"name": {"$regex": s, "$options": "i"}},
+            {"mobile": {"$regex": s, "$options": "i"}},
+        ]
     items = await db.users.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
     for it in items:
         clean(it)
@@ -440,7 +460,15 @@ async def approve_worker(wid: str, user=Depends(require_admin)):
         raise HTTPException(404, "Worker not found")
     await db.users.update_one(
         {"id": wid},
-        {"$set": {"kyc_status": "approved", "verified": True, "rejection_reason": None, "kyc_reviewed_at": now_utc()}},
+        {"$set": {
+            "kyc_status": "approved",
+            "verified": True,
+            "rejection_reason": None,
+            "kyc_reviewed_at": now_utc(),
+            "verification_status": "approved",
+            "approved_date": now_utc(),
+            "rejected_date": None,
+        }},
     )
     await audit(user["id"], "worker_approved", wid)
     await _push_notification(wid, "You are verified ✓", "Your documents were approved. You can now receive jobs.")
@@ -454,10 +482,42 @@ async def reject_worker(wid: str, body: RejectKycReq, user=Depends(require_admin
         raise HTTPException(404, "Worker not found")
     await db.users.update_one(
         {"id": wid},
-        {"$set": {"kyc_status": "rejected", "verified": False, "rejection_reason": body.reason, "kyc_reviewed_at": now_utc()}},
+        {"$set": {
+            "kyc_status": "rejected",
+            "verified": False,
+            "rejection_reason": body.reason,
+            "kyc_reviewed_at": now_utc(),
+            "verification_status": "rejected",
+            "rejected_date": now_utc(),
+            "approved_date": None,
+        }},
     )
     await audit(user["id"], "worker_rejected", wid, {"reason": body.reason})
-    await _push_notification(wid, "KYC Rejected", body.reason or "Please re-upload your documents.")
+    await _push_notification(wid, "Verification Rejected", body.reason or "Please update your details and resubmit.")
+    return {"ok": True}
+
+
+@api.post("/worker/resubmit")
+async def worker_resubmit(user=Depends(get_current_user)):
+    """Worker re-enters the verification queue after rejection."""
+    if user["role"] != "worker":
+        raise HTTPException(403, "Worker only")
+    if user.get("verification_status") not in ("rejected", "approved"):
+        # Already pending — no-op (idempotent).
+        return {"ok": True}
+    await db.users.update_one(
+        {"id": user["id"]},
+        {"$set": {
+            "kyc_status": "pending",
+            "verification_status": "pending_verification",
+            "verification_date": now_utc(),
+            "rejection_reason": None,
+            "rejected_date": None,
+            "approved_date": None,
+            "verified": False,
+        }},
+    )
+    await audit(user["id"], "worker_resubmitted", user["id"])
     return {"ok": True}
 
 
@@ -741,6 +801,8 @@ async def rate_booking(bid: str, body: RateReq, user=Depends(get_current_user)):
 async def worker_jobs(user=Depends(get_current_user)):
     if user["role"] != "worker":
         raise HTTPException(403, "Worker only")
+    if user.get("kyc_status") != "approved":
+        raise HTTPException(403, "Verification pending — you cannot access jobs yet.")
     items = await db.bookings.find({"worker_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
     for it in items:
         clean(it)
@@ -752,6 +814,8 @@ async def worker_jobs(user=Depends(get_current_user)):
 async def worker_earnings(user=Depends(get_current_user)):
     if user["role"] != "worker":
         raise HTTPException(403, "Worker only")
+    if user.get("kyc_status") != "approved":
+        raise HTTPException(403, "Verification pending — earnings unlock after approval.")
     completed = await db.bookings.count_documents({"worker_id": user["id"], "status": "completed"})
     available = await db.bookings.count_documents({"worker_id": user["id"], "status": "worker_assigned"})
     active = await db.bookings.count_documents({
@@ -878,6 +942,10 @@ async def admin_stats(user=Depends(require_admin)):
         "workers": await db.users.count_documents({"role": "worker"}),
         "active_workers": await db.users.count_documents({"role": "worker", "available": True, "kyc_status": "approved"}),
         "pending_kyc": await db.users.count_documents({"role": "worker", "kyc_status": "submitted"}),
+        # Verification counters (the canonical three buckets).
+        "pending_verification": await db.users.count_documents({"role": "worker", "kyc_status": {"$in": ["pending", "submitted"]}}),
+        "approved_workers": await db.users.count_documents({"role": "worker", "kyc_status": "approved"}),
+        "rejected_workers": await db.users.count_documents({"role": "worker", "kyc_status": "rejected"}),
         "bookings": await db.bookings.count_documents({}),
         "completed": await db.bookings.count_documents({"status": "completed"}),
         "cancelled": await db.bookings.count_documents({"status": "cancelled"}),
@@ -906,6 +974,8 @@ async def admin_assign_worker(bid: str, body: AssignWorkerReq, user=Depends(requ
     w = await db.users.find_one({"id": body.worker_id, "role": "worker"}, {"_id": 0})
     if not w:
         raise HTTPException(404, "Worker not found")
+    if w.get("kyc_status") != "approved":
+        raise HTTPException(400, "Only approved workers can be assigned")
     await db.bookings.update_one(
         {"id": bid},
         {"$set": {"worker_id": w["id"], "status": "worker_assigned", "assigned_at": now_utc()}},
@@ -1002,6 +1072,10 @@ async def seed_db():
                 "photo": photos[i],
                 "available": True,
                 "created_at": now_utc(),
+                "verification_status": "approved",
+                "verification_date": now_utc(),
+                "approved_date": now_utc(),
+                "rejected_date": None,
             }
             await db.users.insert_one(w.copy())
         logger.info("Seeded demo workers")
@@ -1011,6 +1085,25 @@ async def seed_db():
         {"role": "worker", "kyc_status": {"$exists": False}},
         {"$set": {"kyc_status": "approved", "kyc_docs": {}, "rejection_reason": None}},
     )
+
+    # Migrate workers missing verification fields (verification system rollout).
+    async for w in db.users.find({"role": "worker", "verification_status": {"$exists": False}}, {"_id": 0}):
+        ks = w.get("kyc_status", "pending")
+        if ks == "approved":
+            vs, ad, rd = "approved", w.get("kyc_reviewed_at") or w.get("created_at") or now_utc(), None
+        elif ks == "rejected":
+            vs, ad, rd = "rejected", None, w.get("kyc_reviewed_at") or w.get("created_at") or now_utc()
+        else:
+            vs, ad, rd = "pending_verification", None, None
+        await db.users.update_one(
+            {"id": w["id"]},
+            {"$set": {
+                "verification_status": vs,
+                "verification_date": w.get("created_at") or now_utc(),
+                "approved_date": ad,
+                "rejected_date": rd,
+            }},
+        )
 
     if await db.banners.count_documents({}) == 0:
         await db.banners.insert_one({
