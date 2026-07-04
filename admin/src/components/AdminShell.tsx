@@ -8,12 +8,12 @@ import { clearSession } from "@/src/api";
 import { colors, radius, shadow, spacing } from "@/src/theme";
 
 const NAV = [
-  { route: "/admin/dashboard", label: "Dashboard", icon: "speedometer" },
-  { route: "/admin/workers", label: "Workers (KYC)", icon: "people" },
-  { route: "/admin/categories", label: "Categories", icon: "grid" },
-  { route: "/admin/banners", label: "Banners", icon: "image" },
-  { route: "/admin/bookings", label: "Bookings", icon: "calendar" },
-  { route: "/admin/analytics", label: "Analytics", icon: "bar-chart" },
+  { route: "/dashboard", label: "Dashboard", icon: "speedometer" },
+  { route: "/workers", label: "Workers (KYC)", icon: "people" },
+  { route: "/categories", label: "Categories", icon: "grid" },
+  { route: "/banners", label: "Banners", icon: "image" },
+  { route: "/bookings", label: "Bookings", icon: "calendar" },
+  { route: "/analytics", label: "Analytics", icon: "bar-chart" },
 ] as const;
 
 export function AdminShell({ children, title }: { children: ReactNode; title: string }) {
@@ -24,7 +24,7 @@ export function AdminShell({ children, title }: { children: ReactNode; title: st
 
   const logout = async () => {
     await clearSession();
-    router.replace("/admin/login");
+    router.replace("/login");
   };
 
   return (

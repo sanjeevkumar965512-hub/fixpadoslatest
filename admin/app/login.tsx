@@ -25,7 +25,7 @@ export default function AdminLogin() {
       const res = await api.adminLogin(password);
       await setToken(res.token);
       await setCachedUser(res.user);
-      router.replace("/admin/dashboard");
+      router.replace("/dashboard");
     } catch (e: any) {
       setErr(e.message || "Login failed");
     } finally {
